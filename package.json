@@ -12,9 +12,24 @@
     "astro": "astro"
   },
   "dependencies": {
+    "@alpinejs/collapse": "^3.17.5",
+    "@astrojs/alpinejs": "^1.0.0",
+    "@astrojs/vercel": "^12.0.1",
+    "@dicebear/core": "^10.7.0",
+    "@dicebear/styles": "^10.6.0",
     "@lucide/astro": "^1.63.0",
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.119.0",
     "@tailwindcss/vite": "^4.3.3",
-    "astro": "^7.4.2",
-    "tailwindcss": "^4.3.3"
+    "alpinejs": "^3.17.5",
+    "astro": "^7.5.1",
+    "quill": "^2.0.3",
+    "sanitize-html": "^2.18.2",
+    "tailwindcss": "^4.3.3",
+    "tinymce": "^8.10.2"
+  },
+  "devDependencies": {
+    "@types/alpinejs__collapse": "^3.13.4",
+    "@types/sanitize-html": "^2.16.2"
   }
 }

@@ -1,0 +1,220 @@
+---
+import { Plus, Search } from "@lucide/astro";
+
+const success = Astro.url.searchParams.get("success");
+const error = Astro.url.searchParams.get("error");
+
+interface SubGroupBanner {
+    id: number;
+    sub_group_name: string;
+    banner_group_id: number;
+    group_name: string;
+}
+
+interface Props {
+    groups: SubGroupBanner[];
+}
+
+const { groups } = Astro.props;
+---
+
+<div class="flex flex-col gap-8 w-full p-6 bg-slate-100 rounded-4xl">
+    <div class="flex justify-between items-center">
+        <span class="font-bold text-2xl text-blue-950">
+            Manage Sub Group Banner
+        </span>
+
+        <a
+            href="/admin/form/create-sub-group-banner"
+            class="flex items-center gap-2 bg-blue-950 text-blue-50 px-4 py-2 rounded-lg"
+        >
+            <Plus class="w-4 h-4 text-base" />
+            <span class="font-medium text-base">Add New Sub Group Banner</span>
+        </a>
+    </div>
+
+    <!-- Create Notification -->
+    {
+        success === "created" && (
+            <p class="text-sm text-green-700 bg-green-100 p-3 rounded-lg">
+                Sub Group Banner berhasil dibuat.
+            </p>
+        )
+    }
+
+    <!-- Update -->
+
+    {
+        success === "updated" && (
+            <p class="text-sm text-green-700 bg-green-100 p-3 rounded-lg">
+                Sub Group Banner berhasil diperbarui.
+            </p>
+        )
+    }
+
+    {
+        error === "fetch-failed" && (
+            <p class="text-sm text-red-600 bg-red-100 p-3 rounded-lg">
+                Gagal mengambil data Sub Group Banner.
+            </p>
+        )
+    }
+
+    <!-- Delete Notification -->
+
+    {
+        success === "deleted" && (
+            <p class="text-sm text-green-700 bg-green-100 p-3 rounded-lg">
+                Sub Group Banner berhasil dihapus.
+            </p>
+        )
+    }
+
+    {
+        error === "delete-failed" && (
+            <p class="text-sm text-red-600 bg-red-100 p-3 rounded-lg">
+                Gagal menghapus Sub Group Banner. Silakan coba lagi.
+            </p>
+        )
+    }
+
+    {
+        error === "in-use" && (
+            <p class="text-sm text-red-600 bg-red-100 p-3 rounded-lg">
+                Sub Group Banner tidak dapat dihapus karena masih digunakan oleh
+                Banner.
+            </p>
+        )
+    }
+
+    <!-- Search -->
+    <div class="relative w-full">
+        <input
+            type="text"
+            id="subGroupBannerSearch"
+            placeholder="Search Sub Group Banner"
+            autocomplete="off"
+            class="w-full bg-white text-slate-700 placeholder:text-slate-400 text-sm py-2.5 pl-4 pr-10 rounded-full border border-slate-200 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all"
+        />
+
+        <div
+            class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-slate-400"
+        >
+            <Search class="w-4 h-4" />
+        </div>
+    </div>
+
+    <!-- Table -->
+    <div class="flex flex-col gap-4 p-4 rounded-2xl bg-white w-full">
+        <div
+            class="grid grid-cols-4 w-full gap-4 border-b border-slate-300 pb-4"
+        >
+            <span class="text-lg font-bold text-blue-950">ID</span>
+            <span class="text-lg font-bold text-blue-950"
+                >Sub Group Banner Name</span
+            >
+            <span class="text-lg font-bold text-blue-950">Group Banner</span>
+            <span class="text-lg font-bold text-blue-950">Actions</span>
+        </div>
+
+        {
+            groups.length > 0 ? (
+                groups.map((group) => (
+                    <div
+                        data-sub-group-banner-row
+                        data-search-text={`${group.sub_group_name} ${group.group_name}`}
+                        class="grid grid-cols-4 w-full gap-4 border-b border-slate-300 pb-4"
+                    >
+                        <span class="text-base font-medium text-blue-950">
+                            {group.id}
+                        </span>
+
+                        <span class="text-base font-medium text-blue-950">
+                            {group.sub_group_name}
+                        </span>
+
+                        <span class="text-base font-medium text-blue-950">
+                            {group.group_name}
+                        </span>
+
+                        <div class="flex gap-4">
+                            <a
+                                href={`/admin/form/edit-sub-group-banner?id=${group.id}`}
+                                class="text-base font-medium text-sky-600"
+                            >
+                                Edit
+                            </a>
+
+                            <form
+                                action="/api/admin/sub-group-banners-delete"
+                                method="POST"
+                                onsubmit="return confirm('Yakin ingin menghapus Sub Group Banner ini?')"
+                            >
+                                <input
+                                    type="hidden"
+                                    name="id"
+                                    value={group.id}
+                                />
+
+                                <button
+                                    type="submit"
+                                    class="text-base font-medium text-red-500"
+                                >
+                                    Delete
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                ))
+            ) : (
+                <div class="py-6 text-center text-slate-500">
+                    No sub group banner data found.
+                </div>
+            )
+        }
+
+        <div
+            id="subGroupBannerNoResults"
+            hidden
+            class="py-6 text-center text-slate-500"
+        >
+            Sub Group Banner tidak ditemukan.
+        </div>
+    </div>
+</div>
+
+<script>
+    const searchInput = document.querySelector<HTMLInputElement>(
+        "#subGroupBannerSearch",
+    );
+
+    const groupRows = document.querySelectorAll<HTMLElement>(
+        "[data-sub-group-banner-row]",
+    );
+
+    const noResults = document.querySelector<HTMLElement>(
+        "#subGroupBannerNoResults",
+    );
+
+    searchInput?.addEventListener("input", () => {
+        const keyword = searchInput.value.toLowerCase().trim();
+
+        let visibleCount = 0;
+
+        groupRows.forEach((row) => {
+            const searchText = (row.dataset.searchText || "").toLowerCase();
+
+            const isMatch = searchText.includes(keyword);
+
+            row.hidden = !isMatch;
+
+            if (isMatch) {
+                visibleCount++;
+            }
+        });
+
+        if (noResults && groupRows.length > 0) {
+            noResults.hidden = visibleCount > 0;
+        }
+    });
+</script>

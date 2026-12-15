@@ -1,0 +1,303 @@
+---
+import { requireAdmin } from '../../../lib/admin-auth';
+import AdminLayout from '../../../layouts/admin/AdminLayout.astro';
+import Header from '../../../components/admin/Header.astro';
+import Sidebar from '../../../components/admin/Sidebar.astro';
+import CreateGroupBanner from '../../../components/admin/form/CreateGroupBanner.astro';
+import EditGroupBanner from '../../../components/admin/form/EditGroupBanner.astro';
+import CreateSubGroupBanner from '../../../components/admin/form/CreateSubGroupBanner.astro';
+import EditSubGroupBanner from '../../../components/admin/form/EditSubGroupBanner.astro';
+import CreateMediumBanner from '../../../components/admin/form/CreateMediumBanner.astro';
+import EditMediumBanner from '../../../components/admin/form/EditMediumBanner.astro';
+import CreateBannerDetails from '../../../components/admin/form/CreateBannerDetails.astro';
+import EditBannerDetails from '../../../components/admin/form/EditBannerDetails.astro';
+
+// Authentication & Authorization
+const auth = await requireAdmin(Astro);
+
+if (!auth.authorized) {
+  return auth.response;
+}
+
+const { supabase } = auth;
+const { form } = Astro.params;
+
+// Group Banner data
+interface GroupBanner { 
+  id: number;
+  group_name: string;
+}
+
+interface SubGroupBanner {
+  id: number;
+  sub_group_name: string;
+  banner_group_id: number;
+}
+
+let groups: GroupBanner[] = [];
+let subGroup: SubGroupBanner | null = null;
+let fetchError = false;
+
+if (form === 'edit-sub-group-banner') {
+  const id = Number(Astro.url.searchParams.get('id'));
+
+  // Fetch Group Banner options
+  const { data: groupData, error: groupError } = await supabase
+    .from('banner_group')
+    .select('id, group_name')
+    .order('group_name', { ascending: true });
+
+  if (groupError) {
+    console.error('FETCH GROUP BANNER ERROR:', groupError);
+    fetchError = true;
+  } else {
+    groups = groupData ?? [];
+  }
+
+  // Validate ID
+  if (!Number.isInteger(id) || id <= 0) {
+    fetchError = true;
+  } else {
+    // Fetch Sub Group Banner
+    const { data, error } = await supabase
+      .from('banner_sub_group')
+      .select('id, sub_group_name, banner_group_id')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (error) {
+      console.error('FETCH SUB GROUP BANNER ERROR:', error);
+      fetchError = true;
+    } else {
+      subGroup = data;
+    }
+  }
+}
+
+let group: GroupBanner | null = null;
+
+
+// Fetch Group Banner for Edit
+// Fetch Group Banner untuk Create dan Edit
+if (
+  form === 'create-sub-group-banner' ||
+  form === 'edit-sub-group-banner' ||
+  form === 'create-banner-details' ||
+  form === 'edit-banner-details'
+){
+    const { data, error } = await supabase
+        .from('banner_group')
+        .select('id, group_name')
+        .order('group_name', { ascending: true });
+
+    if (error) {
+        console.error('FETCH GROUP BANNER ERROR:', error);
+        fetchError = true;
+    } else {
+        groups = data ?? [];
+    }
+}
+
+// Fetch Sub Group Banner khusus untuk Edit
+if (
+  form === 'create-banner-details' ||
+  form === 'edit-banner-details'
+) {
+    const id = Number(Astro.url.searchParams.get('id'));
+
+    if (!Number.isInteger(id) || id <= 0) {
+        fetchError = true;
+    } else {
+        const { data, error } = await supabase
+            .from('banner_sub_group')
+            .select('id, sub_group_name, banner_group_id')
+            .eq('id', id)
+            .maybeSingle();
+
+        if (error) {
+            console.error('FETCH SUB GROUP BANNER ERROR:', error);
+            fetchError = true;
+        } else {
+            subGroup = data;
+        }
+    }
+}
+
+interface MediumBanner {
+    id: number;
+    medium_name: string;
+}
+
+interface BannerDetails {
+  id: number;
+  banner_name: string;
+  banner_group_id: number;
+  banner_sub_group_id: number | null;
+}
+
+interface BannerMediumDetail {
+  id: number;
+  banner_medium_id: number;
+  thumbnail_url: string | null;
+  preview_url: string | null;
+  rules_and_specification: string | null;
+}
+
+let bannerDetails: BannerDetails | null = null;
+let bannerMediumDetails: BannerMediumDetail[] = [];
+
+let medium: MediumBanner | null = null;
+
+if (form === 'edit-medium-banner') {
+    const id = Number(Astro.url.searchParams.get('id'));
+
+    if (!Number.isInteger(id) || id <= 0) {
+        fetchError = true;
+    } else {
+        const { data, error } = await supabase
+            .from('banner_medium')
+            .select('id, medium_name')
+            .eq('id', id)
+            .maybeSingle();
+
+        if (error) {
+            console.error('FETCH MEDIUM BANNER ERROR:', error);
+            fetchError = true;
+        } else {
+            medium = data;
+        }
+    }
+}
+
+const { data: subGroupData, error: subGroupError } = await supabase
+    .from('banner_sub_group')
+    .select('id, sub_group_name')
+    .order('id', { ascending: true });
+
+let subGroups = subGroupData ?? [];
+
+interface MediumBanner {
+  id: number;
+  medium_name: string;
+}
+
+let mediums: MediumBanner[] = [];
+
+// Fetch Medium Banner untuk Create dan Edit Banner Details
+if (
+  form === 'create-banner-details' ||
+  form === 'edit-banner-details'
+) {
+  const { data, error } = await supabase
+    .from('banner_medium')
+    .select('id, medium_name')
+    .order('id', { ascending: true });
+
+  if (error) {
+    console.error('FETCH MEDIUM BANNER ERROR:', error);
+    fetchError = true;
+  } else {
+    mediums = data ?? [];
+  }
+}
+
+// Fetch Banner Details untuk Edit
+if (form === 'edit-banner-details') {
+  const id = Number(Astro.url.searchParams.get('id'));
+
+  // Validate ID
+  if (!Number.isInteger(id) || id <= 0) {
+    fetchError = true;
+  } else {
+    // Fetch Banner
+    const { data: bannerData, error: bannerError } = await supabase
+      .from('banners')
+      .select('id, banner_name, banner_group_id, banner_sub_group_id')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (bannerError) {
+      console.error('FETCH BANNER DETAILS ERROR:', bannerError);
+      fetchError = true;
+    } else if (!bannerData) {
+      fetchError = true;
+    } else {
+      bannerDetails = bannerData;
+
+      // Fetch Medium Details milik Banner
+      const { data: mediumDetailsData, error: mediumDetailsError } =
+        await supabase
+          .from('banner_medium_details')
+          .select(
+            'id, banner_medium_id, thumbnail_url, preview_url, rules_and_specification'
+          )
+          .eq('banner_id', id)
+          .order('id', { ascending: true });
+
+      if (mediumDetailsError) {
+        console.error(
+          'FETCH BANNER MEDIUM DETAILS ERROR:',
+          mediumDetailsError
+        );
+        fetchError = true;
+      } else {
+        bannerMediumDetails = mediumDetailsData ?? [];
+      }
+    }
+  }
+}
+---
+
+<AdminLayout>
+  <Header />
+
+  <main class="w-full mx-auto p-4 flex gap-6">
+    <Sidebar />
+
+    {form === 'create-group-banner' && <CreateGroupBanner />}
+
+    {form === 'edit-group-banner' && (
+      <EditGroupBanner group={group} fetchError={fetchError} />
+    )}
+
+    {form === 'create-sub-group-banner' && (
+      <CreateSubGroupBanner groups={groups} />
+    )}
+
+    {form === 'edit-sub-group-banner' && (
+      <EditSubGroupBanner
+        groups={groups}
+        subGroup={subGroup}
+        fetchError={fetchError}
+      />
+    )}
+
+    {form === 'create-medium-banner' && <CreateMediumBanner />}
+    
+    {form === 'edit-medium-banner' && (
+      <EditMediumBanner
+          medium={medium}
+          fetchError={fetchError}
+      />
+    )}
+
+    {form === 'create-banner-details' && (
+      <CreateBannerDetails
+        groups={groups}
+        subGroups={subGroups}
+        mediums={mediums}
+      />
+    )}
+
+    {form === 'edit-banner-details' && (
+      <EditBannerDetails
+        groups={groups}
+        subGroups={subGroups}
+        mediums={mediums}
+        bannerDetails={bannerDetails}
+        bannerMediumDetails={bannerMediumDetails}
+        fetchError={fetchError}
+      />
+    )}
+  </main>
+</AdminLayout>

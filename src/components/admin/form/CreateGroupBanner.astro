@@ -1,0 +1,43 @@
+---
+const error = Astro.url.searchParams.get('error');
+const success = Astro.url.searchParams.get('success');
+---
+
+<div class="flex flex-col gap-8 w-full p-6 bg-slate-100 rounded-4xl">
+  <div class="flex justify-between items-center">
+    <span class="font-bold text-2xl text-blue-950">
+      Create Group Banner
+    </span>
+  </div>
+
+  <form
+    action="/api/admin/group-banners"
+    method="POST"
+    class="flex flex-col gap-4"
+  >
+    <input
+      type="text"
+      name="group_banner_name"
+      placeholder="Input group banner name"
+      required
+      maxlength="100"
+      class="w-full bg-white text-slate-700 placeholder:text-slate-400 text-sm py-2.5 pl-4 pr-10 rounded-lg border border-slate-200 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all"
+    />
+
+    <div class="flex justify-end gap-4">
+      <a
+        href="/admin/manage-group-banner"
+        class="w-[128px] text-center bg-blue-200 text-blue-950 text-base py-2.5 rounded-lg"
+      >
+        Cancel
+      </a>
+
+      <button
+        type="submit"
+        class="w-[128px] bg-blue-950 text-blue-50 text-base py-2.5 rounded-lg"
+      >
+        Create
+      </button>
+    </div>
+  </form>
+</div>

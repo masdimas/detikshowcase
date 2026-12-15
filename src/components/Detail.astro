@@ -1,50 +1,208 @@
 ---
-import { Eye } from "@lucide/astro";
+import { Eye, ChevronRight } from "@lucide/astro";
+
+interface Banner {
+  id: number;
+  banner_name: string;
+}
+
+interface Medium {
+  id: number;
+  medium_name: string;
+}
+
+interface MediumDetail {
+  id: number;
+  banner_id: number | null;
+  banner_medium_id: number | null;
+  thumbnail_url: string | null;
+  preview_url: string | null;
+  rules_and_specification: string | null;
+}
+
+interface Props {
+  banners: Banner[];
+  mediums: Medium[];
+  mediumDetails: MediumDetail[];
+  fetchError: boolean;
+}
+
+const { banners, mediums, mediumDetails, fetchError } = Astro.props;
 ---
-<div class="flex flex-col gap-8 w-full p-6 bg-blue-50 rounded-4xl">
-    <div class="flex justify-between items-center">
-        <span class="font-bold text-2xl text-blue-950">Inbetween CPM</span>
-        <div class="flex justify-end items-center gap-4">
-            <span class="font-medium text-base text-blue-950">Available Medium:</span>
-            <span class="px-4 py-2 rounded-full bg-blue-950 text-blue-50 text-base font-medium w-[128px] text-center">Desktop</span>
-            <span class="px-4 py-2 rounded-full bg-blue-100 text-blue-950 text-base font-medium w-[128px] text-center">Mobile</span>
-            <span class="px-4 py-2 rounded-full bg-blue-100 text-blue-950 text-base font-medium w-[128px] text-center">Apps</span>
-        </div>
+
+<div
+  class="flex flex-col gap-8 w-full p-6 bg-slate-100 rounded-4xl"
+  x-data="{
+    mediums: JSON.parse($el.dataset.mediums || '[]'),
+
+    get selectedBanner() {
+      return banners.find(
+        banner => Number(banner.id) === Number(selectedBannerId)
+      );
+    },
+
+    get selectedGroup() {
+      return groups.find(
+        group => Number(group.id) === Number(this.selectedBanner?.banner_group_id)
+      );
+    },
+
+    get selectedSubGroup() {
+      return subGroups.find(
+        subGroup => Number(subGroup.id) === Number(this.selectedBanner?.banner_sub_group_id)
+      );
+    },
+
+    get availableDetails() {
+      return mediumDetails.filter(
+        detail => Number(detail.banner_id) === Number(selectedBannerId)
+      );
+    },
+
+    get selectedDetail() {
+      return mediumDetails.find(
+        detail =>
+          Number(detail.banner_id) === Number(selectedBannerId) &&
+          Number(detail.banner_medium_id) === Number(selectedMediumId)
+      );
+    },
+
+    getMediumName(mediumId) {
+      return this.mediums.find(
+        medium => Number(medium.id) === Number(mediumId)
+      )?.medium_name ?? '';
+    }
+  }"
+  data-mediums={JSON.stringify(mediums)}
+>
+  <!-- Error Message -->
+  <div
+    class="text-red-600 font-medium"
+    hidden={!fetchError}
+  >
+    Failed to load banner details.
+  </div>
+
+  <!-- Main Content -->
+  <div
+    class="flex flex-col gap-8"
+    hidden={fetchError}
+  >
+    <!-- Header -->
+    <div class="flex flex-wrap justify-between items-center gap-3">
+      <div class="flex flex-col gap-4">
+             <span
+        class="font-bold text-2xl text-blue-950"
+        x-text="selectedBanner?.banner_name ?? 'Select a Banner'"
+      ></span>
+      <div class="flex flex-wrap items-center gap-3">
+  <!-- Group Banner -->
+  <span
+    class="font-medium text-xs text-slate-400"
+    x-text="selectedGroup?.group_name ?? ''"
+  ></span>
+
+  <!-- Sub Group Banner -->
+  <template x-if="selectedSubGroup">
+    <div class="flex items-center gap-3">
+      <ChevronRight class="w-4 h-4 text-slate-400" />
+
+      <span
+        class="font-medium text-xs text-slate-400"
+        x-text="selectedSubGroup.sub_group_name"
+      ></span>
     </div>
-    <div class="flex gap-4 items-start">
-        <div class="flex flex-col items-center gap-4 w-full max-w-[462px]">
-            <img src="/images/dummy-thumbnail.png" alt="thumbnail" class="w-full max-w-[462px] m-auto">
-            <a href="#" class="w-fit flex items-center gap-2 px-4 py-2 bg-blue-950 text-blue-50 rounded-lg">
-                <Eye class="w-4 h-4 text-base" />
-                <span class="font-medium text-base">See Preview</span>
-            </a>
-        </div>
-        <div class="flex flex-col gap-4 p-4 rounded-2xl bg-white w-full">
-            <span class="font-bold text-lg text-blue-950">Rules &amp; Specification</span>
-            <hr class="w-full border-grey-300">
-            <ul class="list-inside list-disc pl-3">
-                <li class="font-medium text-base text-blue-950">In between</li>
-                <ul class="list-inside list-disc pl-3">
-                    <li class="font-medium text-base text-blue-950">Small Banner</li>
-                    <ul class="list-inside list-disc pl-3">
-                        <li class="font-medium text-base text-blue-950">Dimension: 640 x 100 pixels</li>
-                        <li class="font-medium text-base text-blue-950">Max file size: 150 kb</li>
-                        <li class="font-medium text-base text-blue-950">File type: JPG/PNG/GIF/HTML5</li>
-                    </ul>
-                    <li class="font-medium text-base text-blue-950">Large Banner</li>
-                    <ul class="list-inside list-disc pl-3">
-                        <li class="font-medium text-base text-blue-950">Dimension: 300 x 250 pixels</li>
-                        <li class="font-medium text-base text-blue-950">Max file size: 150 kb</li>
-                        <li class="font-medium text-base text-blue-950">File type: JPG/PNG/GIF/HTML5</li>
-                    </ul>
-                    <li class="font-medium text-base text-blue-950">Float Banner</li>
-                    <ul class="list-inside list-disc pl-3">
-                        <li class="font-medium text-base text-blue-950">Dimension: 120 x 120 pixels</li>
-                        <li class="font-medium text-base text-blue-950">Max file size: 150 kb</li>
-                        <li class="font-medium text-base text-blue-950">File type: JPG/PNG/GIF/HTML5</li>
-                    </ul>
-                </ul>
-            </ul>
-        </div>
+  </template>
+
+  <!-- Banner -->
+  <template x-if="selectedBanner">
+    <div class="flex items-center gap-3">
+      <ChevronRight class="w-4 h-4 text-slate-400" />
+
+      <span
+        class="font-medium text-xs text-slate-400"
+        x-text="selectedBanner.banner_name"
+      ></span>
     </div>
+  </template>
+</div>
+      </div>
+
+      <!-- Available Medium -->
+      <div class="flex flex-wrap justify-end items-center gap-4">
+        <span class="font-medium text-base text-blue-950">
+          Available Medium:
+        </span>
+
+        <template x-for="detail in availableDetails" :key="detail.id">
+          <button
+            type="button"
+            @click="selectMedium(detail.banner_medium_id)"
+            :class="Number(selectedMediumId) === Number(detail.banner_medium_id)
+              ? 'bg-blue-950 text-blue-50'
+              : 'bg-blue-100 text-blue-950 hover:bg-blue-200'"
+            class="px-4 py-2 rounded-full text-base font-medium w-[128px] text-center transition-colors duration-200"
+            x-text="getMediumName(detail.banner_medium_id)"
+          ></button>
+        </template>
+      </div>
+    </div>
+
+    <!-- Banner Content -->
+    <div
+      x-show="selectedDetail"
+      class="flex flex-col lg:flex-row gap-6 items-start"
+    >
+      <!-- Thumbnail & Preview -->
+      <div class="flex flex-col items-center gap-4 w-full max-w-[550px]">
+        <template x-if="selectedDetail?.thumbnail_url">
+          <img
+            :src="selectedDetail.thumbnail_url"
+            :alt="selectedBanner?.banner_name ?? 'Banner thumbnail'"
+            class="w-fit m-auto rounded-2xl border-4 border-blue-950"
+          />
+        </template>
+
+        <template x-if="!selectedDetail?.thumbnail_url">
+          <div class="w-full max-w-[550px] aspect-video flex items-center justify-center bg-white rounded-xl text-slate-400">
+            Thumbnail not available
+          </div>
+        </template>
+
+        <template x-if="selectedDetail?.preview_url">
+          <a
+            :href="selectedDetail.preview_url"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="w-fit flex items-center gap-2 px-4 py-2 bg-blue-950 text-blue-50 rounded-lg"
+          >
+            <Eye class="w-4 h-4 text-base" />
+            <span class="font-medium text-base">See Preview</span>
+          </a>
+        </template>
+      </div>
+
+      <!-- Rules & Specification -->
+      <div class="flex flex-col gap-4 p-4 rounded-2xl bg-white w-full">
+        <span class="font-bold text-lg text-blue-950">
+          Rules &amp; Specification
+        </span>
+
+        <hr class="w-full border-gray-300" />
+
+        <div
+          class="font-medium text-base text-blue-950 [&_ul]:list-disc [&_ul]:list-inside [&_ol]:list-decimal [&_ol]:list-inside [&_li]:mb-1 [&_p]:mb-2"
+          x-html="selectedDetail?.rules_and_specification || 'No rules and specification available.'"
+        ></div>
+      </div>
+    </div>
+
+    <!-- Empty State -->
+    <div
+      x-show="!selectedDetail"
+      class="flex items-center justify-center min-h-64 text-slate-400"
+    >
+      No banner detail available.
+    </div>
+  </div>
 </div>

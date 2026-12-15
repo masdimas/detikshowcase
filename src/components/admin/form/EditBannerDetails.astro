@@ -1,0 +1,440 @@
+---
+interface GroupBanner {
+  id: number;
+  group_name: string;
+}
+
+interface SubGroupBanner {
+  id: number;
+  sub_group_name: string;
+}
+
+interface MediumBanner {
+  id: number;
+  medium_name: string;
+}
+
+interface BannerDetails {
+  id: number;
+  banner_name: string;
+  banner_group_id: number;
+  banner_sub_group_id: number | null;
+}
+
+interface BannerMediumDetail {
+  id: number;
+  banner_medium_id: number;
+  thumbnail_url: string | null;
+  preview_url: string | null;
+  rules_and_specification: string | null;
+}
+
+interface Props {
+  groups: GroupBanner[];
+  subGroups: SubGroupBanner[];
+  mediums: MediumBanner[];
+  bannerDetails: BannerDetails | null;
+  bannerMediumDetails: BannerMediumDetail[];
+  fetchError: boolean;
+}
+
+const {
+  groups,
+  subGroups,
+  mediums,
+  bannerDetails,
+  bannerMediumDetails,
+  fetchError,
+} = Astro.props;
+
+const error = Astro.url.searchParams.get('error');
+---
+
+<div class="flex flex-col gap-8 w-full p-6 bg-slate-100 rounded-4xl">
+  <div class="flex justify-between items-center">
+    <span class="font-bold text-2xl text-blue-950">
+      Edit Banner Details
+
+    </span>
+  </div>
+      {error === 'empty' && (
+        <p class="text-sm text-red-600 bg-red-100 p-3 rounded-lg">
+            Banner Details name wajib diisi.
+        </p>
+    )}
+
+    {error === 'invalid-group' && (
+        <p class="text-sm text-red-600 bg-red-100 p-3 rounded-lg">
+            Group Banner tidak valid. Silakan pilih Group Banner kembali.
+        </p>
+    )}
+
+    {error === 'failed' && (
+        <p class="text-sm text-red-600 bg-red-100 p-3 rounded-lg">
+            Gagal membuat Banner Details. Silakan coba lagi.
+        </p>
+    )}
+
+  <form
+      action="/api/admin/banner-details-update"
+      method="POST"
+      class="flex flex-col gap-4"
+      data-medium-details={JSON.stringify(bannerMediumDetails)}
+      data-mediums={JSON.stringify(mediums)}
+      data-group-id={bannerDetails?.banner_group_id ?? ''}
+      data-sub-group-id={bannerDetails?.banner_sub_group_id ?? ''}
+      data-selected-medium-ids={JSON.stringify(
+        bannerMediumDetails.map((detail) => String(detail.banner_medium_id))
+      )}
+      x-data="{
+        selectedGroupId: '',
+        selectedSubGroupId: '',
+        selectedMediumIds: [],
+
+        mediums: [],
+        mediumDetails: [],
+
+        init() {
+          this.selectedGroupId = this.$el.dataset.groupId;
+          this.selectedSubGroupId = this.$el.dataset.subGroupId;
+
+          this.selectedMediumIds = JSON.parse(
+            this.$el.dataset.selectedMediumIds || '[]'
+          );
+
+          this.mediums = JSON.parse(
+            this.$el.dataset.mediums || '[]'
+          );
+
+          this.mediumDetails = JSON.parse(
+            this.$el.dataset.mediumDetails || '[]'
+          );
+        },
+
+        getMediumDetail(mediumId) {
+          return this.mediumDetails.find(
+            (detail) => String(detail.banner_medium_id) === String(mediumId)
+          ) ?? null;
+        },
+      }"
+    >
+    <input
+      type="hidden"
+      name="id"
+      value={bannerDetails?.id ?? ''}
+    />
+    <!-- Banner Name -->
+    <input
+      type="text"
+      name="banner_name"
+      value={bannerDetails?.banner_name ?? ''}
+      placeholder="Input Banner Name"
+      required
+      maxlength="100"
+      class="w-full bg-white text-slate-700 placeholder:text-slate-400 text-sm py-2.5 pl-4 pr-10 rounded-lg border border-slate-200 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all"
+    />
+
+    <!-- Searchable Group Banner Dropdown -->
+    <div
+  class="relative"
+  x-data="{
+    groups: [],
+    search: '',
+    isOpen: false,
+
+    init() {
+      this.groups = JSON.parse(this.$el.dataset.groups || '[]');
+
+      const selectedGroup = this.groups.find(
+        (group) => String(group.id) === String(selectedGroupId)
+      );
+
+      if (selectedGroup) {
+        this.search = selectedGroup.group_name;
+      }
+    },
+
+    get filteredGroups() {
+      return this.groups.filter((group) =>
+        group.group_name.toLowerCase().includes(this.search.toLowerCase())
+      );
+    },
+
+    selectGroup(group) {
+      selectedGroupId = String(group.id);
+      this.search = group.group_name;
+      this.isOpen = false;
+    }
+  }"
+  data-groups={JSON.stringify(groups)}
+  @click.outside="isOpen = false"
+>
+    <input
+        type="hidden"
+        name="group_banner_id"
+        :value="selectedGroupId"
+    />
+
+    <input
+        type="text"
+        placeholder="Search and select group banner"
+        autocomplete="off"
+        required
+        x-model="search"
+        @focus="isOpen = true"
+        @input="selectedGroupId = ''; isOpen = true"
+        class="w-full bg-white text-slate-700 placeholder:text-slate-400 text-sm py-2.5 px-4 rounded-lg border border-slate-200 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all"
+    />
+
+    <div
+        x-show="isOpen"
+        x-cloak
+        class="absolute z-20 top-full left-0 mt-1 w-full max-h-48 overflow-y-auto bg-white border border-slate-200 rounded-lg shadow-lg"
+    >
+        <template x-for="group in filteredGroups" :key="group.id">
+            <button
+                type="button"
+                @click="selectGroup(group)"
+                x-text="group.group_name"
+                class="w-full text-left px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-100"
+            ></button>
+        </template>
+
+        <div
+            x-show="filteredGroups.length === 0"
+            class="px-4 py-3 text-sm text-slate-400"
+        >
+            Group Banner tidak ditemukan.
+        </div>
+    </div>
+    </div>
+
+
+    <!-- Searchable Sub Group Banner Dropdown -->
+    <div
+  class="relative"
+  x-data="{
+    subGroups: [],
+    search: '',
+    isOpen: false,
+
+    init() {
+      this.subGroups = JSON.parse(this.$el.dataset.subGroups || '[]');
+
+      const selectedSubGroup = this.subGroups.find(
+        (subGroup) => String(subGroup.id) === String(selectedSubGroupId)
+      );
+
+      if (selectedSubGroup) {
+        this.search = selectedSubGroup.sub_group_name;
+      }
+    },
+
+    get filteredSubGroups() {
+      return this.subGroups.filter((subGroup) =>
+        subGroup.sub_group_name.toLowerCase().includes(this.search.toLowerCase())
+      );
+    },
+
+    selectSubGroup(subGroup) {
+      selectedSubGroupId = String(subGroup.id);
+      this.search = subGroup.sub_group_name;
+      this.isOpen = false;
+    }
+  }"
+  data-sub-groups={JSON.stringify(subGroups)}
+  @click.outside="isOpen = false"
+> 
+        <input
+            type="hidden"
+            name="sub_group_banner_id"
+            :value="selectedSubGroupId"
+        />
+
+        <input
+            type="text"
+            placeholder="Search and select sub group banner"
+            autocomplete="off"
+            x-model="search"
+            @focus="isOpen = true"
+            @input="selectedSubGroupId = ''; isOpen = true"
+            class="w-full bg-white text-slate-700 placeholder:text-slate-400 text-sm py-2.5 px-4 rounded-lg border border-slate-200 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all"
+        />
+
+        <div
+            x-show="isOpen"
+            x-cloak
+            class="absolute z-20 top-full left-0 mt-1 w-full max-h-48 overflow-y-auto bg-white border border-slate-200 rounded-lg shadow-lg"
+        >
+            <template x-for="subGroup in filteredSubGroups" :key="subGroup.id">
+                <button
+                    type="button"
+                    @click="selectSubGroup(subGroup)"
+                    x-text="subGroup.sub_group_name"
+                    class="w-full text-left px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-100"
+                ></button>
+            </template>
+
+            <div
+                x-show="filteredSubGroups.length === 0"
+                class="px-4 py-3 text-sm text-slate-400"
+            >
+                Sub Group Banner tidak ditemukan.
+            </div>
+        </div>
+    </div>
+
+    <!-- Checkbox Medium Banner -->
+<div class="flex items-center gap-8">
+  <span class="text-base font-medium text-blue-950">
+    Available Medium:
+  </span>
+
+  <div class="flex items-center gap-9">
+    <template x-for="medium in mediums" :key="medium.id">
+      <label class="flex items-center gap-2">
+        <input
+          type="checkbox"
+          name="medium_banner_id[]"
+          :value="String(medium.id)"
+          x-model="selectedMediumIds"
+          class="w-4 h-4 text-blue-950 bg-gray-100 border-gray-300 rounded focus:ring-blue-950"
+        />
+
+        <span
+          class="text-sm text-blue-950"
+          x-text="medium.medium_name"
+        ></span>
+      </label>
+    </template>
+  </div>
+</div>
+
+<hr class="border-slate-300 w-full" />
+
+    <!-- Dynamic Banner Medium Details -->
+  <template
+  x-for="medium in mediums.filter(item => selectedMediumIds.includes(String(item.id)))"
+  :key="medium.id"
+>
+  <div class="flex flex-col p-4 rounded-2xl bg-slate-50 w-full gap-4">
+
+    <span
+      class="font-bold text-base text-blue-950"
+      x-text="medium.medium_name + ' Banner Details'"
+    ></span>
+
+    <input
+      type="text"
+      :name="'medium_details[' + medium.id + '][thumbnail_url]'"
+      :value="getMediumDetail(medium.id)?.thumbnail_url ?? ''"
+      placeholder="Input URL thumbnail"
+      required
+      :disabled="!selectedMediumIds.includes(String(medium.id))"
+      class="w-full bg-white text-slate-700 placeholder:text-slate-400 text-sm py-2.5 pl-4 pr-10 rounded-lg border border-slate-200 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all"
+    />
+
+    <input
+      type="text"
+      :name="'medium_details[' + medium.id + '][preview_url]'"
+      :value="getMediumDetail(medium.id)?.preview_url ?? ''"
+      placeholder="Input URL preview"
+      required
+      :disabled="!selectedMediumIds.includes(String(medium.id))"
+      class="w-full bg-white text-slate-700 placeholder:text-slate-400 text-sm py-2.5 pl-4 pr-10 rounded-lg border border-slate-200 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all"
+    />
+  
+<!-- Rich Text Editor -->
+<div
+  class="flex flex-col gap-2"
+  x-data="{
+    editor: null,
+
+    initEditor() {
+      const textarea = this.$refs.editor;
+      const hiddenInput = this.$refs.rulesInput;
+
+      const detail = getMediumDetail(medium.id);
+      const savedRules = detail?.rules_and_specification ?? '';
+
+      textarea.value = savedRules;
+
+      window.tinymce.init({
+        target: textarea,
+        license_key: 'gpl',
+        menubar: false,
+        plugins: 'advlist link lists',
+        toolbar: 'undo redo | blocks | bold italic underline | bullist numlist | link | removeformat',
+        height: 250,
+        statusbar: false,
+        branding: false,
+
+        setup: (editor) => {
+          this.editor = editor;
+
+          const syncContent = () => {
+            hiddenInput.value = editor.getContent();
+          };
+
+          editor.on('input change undo redo', syncContent);
+          editor.on('init', syncContent);
+        }
+      });
+    },
+
+    destroy() {
+      if (this.editor) {
+        this.editor.remove();
+        this.editor = null;
+      }
+    }
+  }"
+  x-init="$nextTick(() => initEditor())"
+>
+  <span class="text-sm font-medium text-blue-950">
+    Rules & Specification
+  </span>
+
+  <textarea
+    x-ref="editor"
+    placeholder="Input rules & specification..."
+    :disabled="!selectedMediumIds.includes(String(medium.id))"
+  ></textarea>
+
+  <input
+    type="hidden"
+    x-ref="rulesInput"
+    :name="'medium_details[' + medium.id + '][rules_and_specification]'"
+  />
+</div>
+
+
+
+
+  </div>
+</template>
+
+    
+
+
+    <div class="flex justify-end gap-4">
+      <a
+        href="/admin/manage-banner-details"
+        class="w-[128px] text-center bg-blue-200 text-blue-950 text-base py-2.5 rounded-lg"
+      >
+        Cancel
+      </a>
+
+      <button
+        type="submit"
+        class="w-[128px] bg-blue-950 text-blue-50 text-base py-2.5 rounded-lg"
+      >
+        Update
+      </button>
+    </div>
+  </form>
+</div>
+
+<script>
+  import '../../../scripts/tinymce';
+</script>

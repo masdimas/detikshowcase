@@ -1,0 +1,352 @@
+---
+import { Plus, Search } from "@lucide/astro";
+
+interface Banner {
+  id: number;
+  banner_name: string;
+  banner_group_id: number;
+  banner_sub_group_id: number | null;
+  group_name: string;
+  sub_group_name: string;
+}
+
+interface Props {
+  banners: Banner[];
+}
+
+const { banners } = Astro.props;
+
+const success = Astro.url.searchParams.get("success");
+const error = Astro.url.searchParams.get("error");
+---
+
+<div class="flex flex-col gap-8 w-full p-6 bg-slate-100 rounded-4xl">
+    <div class="flex justify-between items-center">
+        <span class="font-bold text-2xl text-blue-950">
+            Manage Banner Details
+        </span>
+
+        <a
+            href="/admin/form/create-banner-details"
+            class="flex items-center gap-2 bg-blue-950 text-blue-50 px-4 py-2 rounded-lg"
+        >
+            <Plus class="w-4 h-4 text-base" />
+            <span class="font-medium text-base">Add New Banner Details</span>
+        </a>
+    </div>
+
+    <!-- Create Notification -->
+    {
+        success === "created" && (
+            <p class="text-sm text-green-700 bg-green-100 p-3 rounded-lg">
+                Banner berhasil dibuat.
+            </p>
+        )
+    }
+
+    <!-- Update -->
+
+    {
+        success === "updated" && (
+            <p class="text-sm text-green-700 bg-green-100 p-3 rounded-lg">
+                Banner berhasil diperbarui.
+            </p>
+        )
+    }
+
+    {
+        error === "fetch-failed" && (
+            <p class="text-sm text-red-600 bg-red-100 p-3 rounded-lg">
+                Gagal mengambil data Banner.
+            </p>
+        )
+    }
+
+    <!-- Delete Notification -->
+
+    {
+        success === "deleted" && (
+            <p class="text-sm text-green-700 bg-green-100 p-3 rounded-lg">
+                Banner berhasil dihapus.
+            </p>
+        )
+    }
+
+    {
+        error === "delete-failed" && (
+            <p class="text-sm text-red-600 bg-red-100 p-3 rounded-lg">
+                Gagal menghapus Banner. Silakan coba lagi.
+            </p>
+        )
+    }
+
+    {
+        error === "in-use" && (
+            <p class="text-sm text-red-600 bg-red-100 p-3 rounded-lg">
+                Banner tidak dapat dihapus karena masih digunakan oleh
+                Banner.
+            </p>
+        )
+    }
+
+    <!-- Search -->
+    <div class="relative w-full">
+        <input
+            type="text"
+            id="bannerSearch"
+            placeholder="Search Banner Name"
+            autocomplete="off"
+            class="w-full bg-white text-slate-700 placeholder:text-slate-400 text-sm py-2.5 pl-4 pr-10 rounded-full border border-slate-200 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all"
+        />
+
+        <div
+            class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-slate-400"
+        >
+            <Search class="w-4 h-4" />
+        </div>
+    </div>
+
+    <!-- Table -->
+    <div class="flex flex-col gap-4 p-4 rounded-2xl bg-white w-full">
+        <div
+            class="grid grid-cols-5 w-full gap-4 border-b border-slate-300 pb-4"
+        >
+            <span class="text-lg font-bold text-blue-950">ID</span>
+            <span class="text-lg font-bold text-blue-950">Banner Name</span>
+            <span class="text-lg font-bold text-blue-950"
+                >Sub Group Banner Name</span
+            >
+            <span class="text-lg font-bold text-blue-950">Group Banner</span>
+            <span class="text-lg font-bold text-blue-950">Actions</span>
+        </div>
+        {
+            banners.map((banner) => (
+                    <div
+                    class="grid grid-cols-5 w-full gap-4 border-b border-slate-200 py-4 items-center"
+                    data-banner-name={banner.banner_name.toLowerCase()}
+                    >
+                    <span class="text-base font-medium text-blue-950">{banner.id}</span>
+
+                    <span class="text-base font-medium text-blue-950">
+                        {banner.banner_name}
+                    </span>
+
+                    <span class="text-base font-medium text-blue-950">
+                        {banner.sub_group_name}
+                    </span>
+
+                    <span class="text-base font-medium text-blue-950">
+                        {banner.group_name}
+                    </span>
+
+                    <div class="flex gap-4">
+                                        <a
+                                            href={`/admin/form/edit-banner-details?id=${banner.id}`}
+                                            class="text-base font-medium text-sky-600"
+                                        >
+                                            Edit
+                                        </a>
+
+                                        <form
+                                            action="/api/admin/banner-details-delete"
+                                            method="POST"
+                                            onsubmit="return confirm('Yakin ingin menghapus Banner ini?')"
+                                        >
+                                            <input
+                                                type="hidden"
+                                                name="id"
+                                                value={banner.id}
+                                            />
+
+                                            <button
+                                                type="submit"
+                                                class="text-base font-medium text-red-500"
+                                            >
+                                                Delete
+                                            </button>
+                                        </form>
+                                    </div>
+                    </div>
+                ))
+                }
+
+        <div
+            id="BannerNoResults"
+            hidden
+            class="py-6 text-center text-slate-500"
+        >
+            Banner tidak ditemukan.
+        </div>
+        
+        <div class="flex justify-between items-center">
+            <span id="bannerTotal" class="text-sm text-slate-500">
+                Total Banners: {banners.length}
+            </span>
+
+            <div
+                id="bannerPagination"
+                class="flex items-center gap-2"
+            ></div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    
+const searchInput = document.querySelector<HTMLInputElement>(
+    "#bannerSearch",
+);
+
+const bannerRows = Array.from(
+    document.querySelectorAll<HTMLElement>("[data-banner-name]"),
+);
+
+const noResults = document.querySelector<HTMLElement>(
+    "#BannerNoResults",
+);
+
+const pagination = document.querySelector<HTMLElement>(
+    "#bannerPagination",
+);
+
+const bannerTotal = document.querySelector<HTMLElement>(
+    "#bannerTotal",
+);
+
+// Konfigurasi pagination
+const itemsPerPage = 10;
+
+let currentPage = 1;
+let filteredRows = [...bannerRows];
+
+// Menampilkan data sesuai halaman
+function renderBanners() {
+    const totalPages = Math.ceil(filteredRows.length / itemsPerPage);
+
+    // Pastikan halaman tidak melebihi jumlah halaman
+    if (totalPages > 0 && currentPage > totalPages) {
+        currentPage = totalPages;
+    }
+
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    const endIndex = startIndex + itemsPerPage;
+
+    // Sembunyikan semua baris terlebih dahulu
+    bannerRows.forEach((row) => {
+        row.hidden = true;
+    });
+
+    // Tampilkan hanya 10 data sesuai halaman
+    filteredRows.slice(startIndex, endIndex).forEach((row) => {
+        row.hidden = false;
+    });
+
+    // Tampilkan pesan jika tidak ada hasil
+    if (noResults) {
+        noResults.hidden = filteredRows.length > 0;
+    }
+
+    // Update total data
+    if (bannerTotal) {
+        bannerTotal.textContent =
+            `Total Banners: ${filteredRows.length}`;
+    }
+
+    renderPagination(totalPages);
+}
+
+// Membuat tombol pagination
+function renderPagination(totalPages: number) {
+    if (!pagination) return;
+
+    pagination.innerHTML = "";
+
+    if (totalPages <= 1) return;
+
+    // Tombol Previous
+    const prevButton = document.createElement("button");
+
+    prevButton.textContent = "Prev";
+    prevButton.disabled = currentPage === 1;
+
+    prevButton.className =
+        "px-3 py-2 text-sm rounded-lg bg-blue-100 text-blue-950 disabled:opacity-40 disabled:cursor-not-allowed";
+
+    prevButton.addEventListener("click", () => {
+        if (currentPage > 1) {
+            currentPage--;
+            renderBanners();
+        }
+    });
+
+    pagination.appendChild(prevButton);
+
+    // Tombol nomor halaman
+    for (let page = 1; page <= totalPages; page++) {
+        const pageButton = document.createElement("button");
+
+        pageButton.textContent = String(page);
+
+        pageButton.className =
+            "w-8 h-8 flex justify-center items-center text-sm rounded-lg";
+
+        if (page === currentPage) {
+            pageButton.classList.add(
+                "bg-blue-950",
+                "text-blue-50",
+            );
+        } else {
+            pageButton.classList.add(
+                "bg-blue-100",
+                "text-blue-950",
+            );
+        }
+
+        pageButton.addEventListener("click", () => {
+            currentPage = page;
+            renderBanners();
+        });
+
+        pagination.appendChild(pageButton);
+    }
+
+    // Tombol Next
+    const nextButton = document.createElement("button");
+
+    nextButton.textContent = "Next";
+    nextButton.disabled = currentPage === totalPages;
+
+    nextButton.className =
+        "px-3 py-2 text-sm rounded-lg bg-blue-100 text-blue-950 disabled:opacity-40 disabled:cursor-not-allowed";
+
+    nextButton.addEventListener("click", () => {
+        if (currentPage < totalPages) {
+            currentPage++;
+            renderBanners();
+        }
+    });
+
+    pagination.appendChild(nextButton);
+}
+
+// Search Banner
+searchInput?.addEventListener("input", () => {
+    const keyword = searchInput.value.toLowerCase().trim();
+
+    filteredRows = bannerRows.filter((row) => {
+        const bannerName = row.dataset.bannerName || "";
+
+        return bannerName.includes(keyword);
+    });
+
+    // Kembali ke halaman pertama saat search
+    currentPage = 1;
+
+    renderBanners();
+});
+
+// Render pertama kali
+renderBanners();
+
+</script>

@@ -1,18 +1,215 @@
-<div class="w-full max-w-3xs flex flex-column pl-0 pr-4 py-6 bg-slate-100 rounded-2xl max-h-[580px] overflow-y-scroll">
-    <div class="flex flex-col">
-        <ul class="flex flex-col w-full gap-1">
-            <li class="px-4 py-2 font-medium text-sm text-blue-950 hover:bg-blue-100 rounded-tr-full rounded-br-full">CPM Banner</li>
-            <ul class="flex flex-col w-full gap-1">
-                <li class="px-6 py-2 font-medium text-sm text-blue-950 hover:bg-blue-100 rounded-tr-full rounded-br-full">Contextual Ads</li>
-            </ul>
-            <ul class="flex flex-col w-full gap-1">
-                <li class="px-9 py-2 font-medium text-sm text-blue-950 bg-blue-100 border-l-4 border-blue-950 rounded-tr-full rounded-br-full">Inbetween CPM</li>
-                <li class="px-9 py-2 font-medium text-sm text-blue-950 hover:bg-blue-100 rounded-tr-full rounded-br-full">Billboard in Detail Article</li>
-                <li class="px-9 py-2 font-medium text-sm text-blue-950 hover:bg-blue-100 rounded-tr-full rounded-br-full">Parallax in Detail Article</li>
-                <li class="px-9 py-2 font-medium text-sm text-blue-950 hover:bg-blue-100 rounded-tr-full rounded-br-full">Bottom Frame in Detail Article</li>
-                <li class="px-9 py-2 font-medium text-sm text-blue-950 hover:bg-blue-100 rounded-tr-full rounded-br-full">SSB in Detail Article</li>
-                <li class="px-9 py-2 font-medium text-sm text-blue-950 hover:bg-blue-100 rounded-tr-full rounded-br-full">MR in Detail Article</li>
-            </ul>
-        </ul>
-    </div>
+---
+import { ChevronDown, ChevronUp } from '@lucide/astro';
+
+interface GroupBanner {
+  id: number;
+  group_name: string;
+}
+
+interface SubGroupBanner {
+  id: number;
+  banner_group_id: number | null;
+  sub_group_name: string;
+}
+
+interface Banner {
+  id: number;
+  banner_name: string;
+  banner_group_id: number | null;
+  banner_sub_group_id: number | null;
+}
+
+interface Props {
+  groups: GroupBanner[];
+  subGroups: SubGroupBanner[];
+  banners: Banner[];
+  mediumDetails: {
+    banner_id: number | null;
+  }[];
+}
+
+const { groups, subGroups, banners, mediumDetails } = Astro.props;
+
+// Hanya tampilkan Banner yang memiliki detail Medium
+const availableBannerIds = new Set(
+  mediumDetails
+    .filter((detail) => detail.banner_id !== null)
+    .map((detail) => detail.banner_id)
+);
+
+const availableBanners = banners.filter((banner) =>
+  availableBannerIds.has(banner.id)
+);
+---
+
+<div
+  class="w-full max-w-3xs flex flex-col pl-0 pr-4 py-6 bg-slate-100 rounded-2xl max-h-screen overflow-y-scroll"
+  x-init="
+    const expandActiveBanner = (bannerId) => {
+        const activeBanner = banners.find(
+        item => Number(item.id) === Number(bannerId)
+        );
+
+        if (!activeBanner) return;
+
+        openGroups = [activeBanner.banner_group_id];
+
+        openSubGroups = activeBanner.banner_sub_group_id
+        ? [activeBanner.banner_sub_group_id]
+        : [];
+    };
+
+    $watch('selectedBannerId', (bannerId) => {
+        expandActiveBanner(bannerId);
+    });
+
+    expandActiveBanner(selectedBannerId);
+    "
+  x-data="{
+    groups: JSON.parse($el.dataset.groups || '[]'),
+    subGroups: JSON.parse($el.dataset.subGroups || '[]'),
+    banners: JSON.parse($el.dataset.banners || '[]'),
+    openGroups: [],
+    openSubGroups: [],
+
+    toggleGroup(id) {
+      this.openGroups = this.openGroups.includes(id)
+        ? this.openGroups.filter(item => item !== id)
+        : [...this.openGroups, id];
+    },
+
+    toggleSubGroup(id) {
+      this.openSubGroups = this.openSubGroups.includes(id)
+        ? this.openSubGroups.filter(item => item !== id)
+        : [...this.openSubGroups, id];
+    },
+
+    getSubGroups(groupId) {
+      return this.subGroups.filter(
+        item => item.banner_group_id === groupId
+      );
+    },
+
+    getGroupBanners(groupId) {
+      return this.banners.filter(
+        item =>
+          item.banner_group_id === groupId &&
+          item.banner_sub_group_id === null
+      );
+    },
+
+    getSubGroupBanners(subGroupId) {
+      return this.banners.filter(
+        item => item.banner_sub_group_id === subGroupId
+      );
+    }
+  }"
+  data-groups={JSON.stringify(groups)}
+  data-sub-groups={JSON.stringify(subGroups)}
+  data-banners={JSON.stringify(availableBanners)}
+>
+  <div class="flex flex-col w-full gap-1">
+
+    <template x-for="group in groups" :key="group.id">
+      <div class="flex flex-col w-full gap-1">
+
+        <!-- Group Banner -->
+        <button
+          type="button"
+          @click="toggleGroup(group.id)"
+          class="flex justify-between items-center w-full pl-4 pr-2 py-2 font-medium text-sm text-blue-950 hover:bg-blue-100 rounded-tr-full rounded-br-full text-left"
+        >
+          <span x-text="group.group_name"></span>
+
+          <span>
+            <ChevronDown
+                class="w-4 h-4"
+                x-show="!openGroups.includes(group.id)"
+            />
+            <ChevronUp
+                class="w-4 h-4"
+                x-show="openGroups.includes(group.id)"
+            />
+            </span>
+        </button>
+
+        <!-- Isi Group Banner -->
+        <div
+          x-show="openGroups.includes(group.id)"
+          x-collapse
+          class="flex flex-col w-full gap-1"
+        >
+
+          <!-- Banner tanpa Sub Group -->
+          <template
+            x-for="banner in getGroupBanners(group.id)"
+            :key="banner.id"
+          >
+            <button
+            type="button"
+            @click="selectBanner(banner.id)"
+            :class="Number(selectedBannerId) === Number(banner.id)
+                ? 'bg-blue-100 border-l-4 border-blue-950'
+                : 'hover:bg-blue-100'"
+            class="w-full pl-9 pr-2 py-2 font-medium text-sm text-blue-950 rounded-tr-full rounded-br-full text-left"
+            x-text="banner.banner_name"
+            ></button>
+          </template>
+
+          <!-- Sub Group Banner -->
+          <template
+            x-for="subGroup in getSubGroups(group.id)"
+            :key="subGroup.id"
+          >
+            <div class="flex flex-col w-full gap-1">
+
+              <button
+                type="button"
+                @click="toggleSubGroup(subGroup.id)"
+                class="flex justify-between items-center w-full pl-6 pr-2 py-2 font-medium text-sm text-blue-950 hover:bg-blue-100 rounded-tr-full rounded-br-full text-left"
+              >
+                <span x-text="subGroup.sub_group_name"></span>
+
+                <span>
+                    <ChevronDown
+                        class="w-4 h-4"
+                        x-show="!openSubGroups.includes(subGroup.id)"
+                    />
+                    <ChevronUp
+                        class="w-4 h-4"
+                        x-show="openSubGroups.includes(subGroup.id)"
+                    />
+                </span>
+              </button>
+
+              <!-- Banner di dalam Sub Group -->
+              <div
+                x-show="openSubGroups.includes(subGroup.id)"
+                x-collapse
+                class="flex flex-col w-full gap-1"
+              >
+                <template
+                  x-for="banner in getSubGroupBanners(subGroup.id)"
+                  :key="banner.id"
+                >
+                    <button
+                    type="button"
+                    @click="selectBanner(banner.id)"
+                    :class="Number(selectedBannerId) === Number(banner.id)
+                        ? 'bg-blue-100 border-l-4 border-blue-950'
+                        : 'hover:bg-blue-100'"
+                    class="w-full pl-9 pr-2 py-2 font-medium text-sm text-blue-950 rounded-tr-full rounded-br-full text-left"
+                    x-text="banner.banner_name"
+                    ></button>
+                </template>
+              </div>
+
+            </div>
+          </template>
+
+        </div>
+      </div>
+    </template>
+
+  </div>
 </div>

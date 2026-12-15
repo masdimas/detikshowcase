@@ -2,11 +2,291 @@
 import Layout from '../layouts/Layout.astro';
 import Sidebar from '../components/Sidebar.astro';
 import Detail from '../components/Detail.astro';
+import sanitizeHtml from 'sanitize-html';
+import { createSupabaseServer } from '../lib/supabase';
+
+const supabase = createSupabaseServer({
+  request: Astro.request,
+  cookies: Astro.cookies,
+});
+
+// 1. Ambil Group Banner
+const { data: groups, error: groupError } = await supabase
+  .from('banner_group')
+  .select('id, group_name')
+  .order('id', { ascending: true });
+
+// 2. Ambil Sub Group Banner
+const { data: subGroups, error: subGroupError } = await supabase
+  .from('banner_sub_group')
+  .select('id, banner_group_id, sub_group_name')
+  .order('id', { ascending: true });
+
+// 3. Ambil Banner
+const { data: banners, error: bannerError } = await supabase
+  .from('banners')
+  .select('id, banner_name, banner_group_id, banner_sub_group_id')
+  .order('id', { ascending: true });
+
+// 4. Ambil Medium
+const { data: mediums, error: mediumError } = await supabase
+  .from('banner_medium')
+  .select('id, medium_name')
+  .order('id', { ascending: true });
+
+// 5. Ambil Detail Medium
+const { data: mediumDetails, error: detailError } = await supabase
+  .from('banner_medium_details')
+  .select(`
+    id,
+    banner_id,
+    banner_medium_id,
+    thumbnail_url,
+    preview_url,
+    rules_and_specification
+  `)
+  .order('id', { ascending: true });
+
+// Periksa error pengambilan data
+const fetchError =
+  groupError ||
+  subGroupError ||
+  bannerError ||
+  mediumError ||
+  detailError;
+
+if (fetchError) {
+  console.error('PUBLIC BANNER FETCH ERROR:', fetchError);
+}
+
+const safeMediumDetails = (mediumDetails ?? []).map((detail) => ({
+  ...detail,
+  rules_and_specification: sanitizeHtml(
+    detail.rules_and_specification ?? '',
+    {
+      allowedTags: [
+        'p',
+        'br',
+        'strong',
+        'b',
+        'em',
+        'i',
+        'u',
+        'ul',
+        'ol',
+        'li',
+        'h1',
+        'h2',
+        'h3',
+        'h4',
+        'h5',
+        'h6',
+        'blockquote',
+        'a',
+      ],
+      allowedAttributes: {
+        a: ['href'],
+      },
+      allowedSchemes: ['http', 'https', 'mailto'],
+    }
+  ),
+}));
 ---
 
-<Layout>
-	<main class="w-full mx-auto p-4 flex gap-6">
-		<Sidebar />
-		<Detail />
-	</main>
+<Layout
+  groups={groups ?? []}
+  subGroups={subGroups ?? []}
+  banners={banners ?? []}
+  mediums={mediums ?? []}
+  mediumDetails={mediumDetails ?? []}
+>
+  
+<main
+  class="w-full mx-auto p-4 flex gap-6"
+  x-data="{
+    banners: [],
+    mediums: [],
+	groups: [],
+	subGroups: [],
+    mediumDetails: [],
+    selectedBannerId: null,
+    selectedMediumId: null,
+
+    init() {
+	this.groups = JSON.parse(this.$el.dataset.groups || '[]');
+	this.subGroups = JSON.parse(this.$el.dataset.subGroups || '[]');
+    this.banners = JSON.parse(this.$el.dataset.banners || '[]');
+    this.mediums = JSON.parse(this.$el.dataset.mediums || '[]');
+    this.mediumDetails = JSON.parse(this.$el.dataset.mediumDetails || '[]');
+
+      const params = new URLSearchParams(window.location.search);
+      const bannerSlug = params.get('banner');
+	  const subGroupSlug = params.get('sub_group');
+      const groupSlug = params.get('group');
+      const mediumSlug = params.get('medium');
+
+      const slugify = (value) => value
+        .toLowerCase()
+        .trim()
+        .replace(/\s+/g, '_')
+        .replace(/[^a-z0-9_-]/g, '');
+
+      // Cari Banner berdasarkan parameter URL
+		let selectedBanner = this.banners.find(banner => {
+		const subGroup = this.subGroups.find(
+			item => Number(item.id) === Number(banner.banner_sub_group_id)
+		);
+
+		// Jika Banner punya Sub Group, ambil Group dari relasi Sub Group.
+		// Jika tidak, ambil Group langsung dari Banner.
+		const groupId = subGroup
+			? subGroup.banner_group_id
+			: banner.banner_group_id;
+
+		const group = this.groups.find(
+			item => Number(item.id) === Number(groupId)
+		);
+
+		return (
+			this.slugify(banner.banner_name) === bannerSlug &&
+			group &&
+			this.slugify(group.group_name) === groupSlug &&
+			(
+			subGroup
+				? this.slugify(subGroup.sub_group_name) === subGroupSlug
+				: !subGroupSlug
+			) &&
+			this.mediumDetails.some(
+			detail => Number(detail.banner_id) === Number(banner.id)
+			)
+		);
+		});
+
+      // Jika URL tidak valid, gunakan Banner pertama yang tersedia
+      if (!selectedBanner) {
+        selectedBanner = this.banners.find(banner =>
+          this.mediumDetails.some(
+            detail => Number(detail.banner_id) === Number(banner.id)
+          )
+        );
+      }
+
+      if (selectedBanner) {
+        this.selectBanner(selectedBanner.id, false);
+
+        // Pilih Medium dari URL jika tersedia
+        const selectedMedium = this.mediums.find(
+          medium => slugify(medium.medium_name) === mediumSlug
+        );
+
+        if (
+          selectedMedium &&
+          this.mediumDetails.some(detail =>
+            Number(detail.banner_id) === Number(selectedBanner.id) &&
+            Number(detail.banner_medium_id) === Number(selectedMedium.id)
+          )
+        ) {
+          this.selectedMediumId = Number(selectedMedium.id);
+        }
+
+        this.updateUrl();
+      }
+    },
+
+    slugify(value) {
+      return value
+        .toLowerCase()
+        .trim()
+        .replace(/\s+/g, '_')
+        .replace(/[^a-z0-9_-]/g, '');
+    },
+
+    selectBanner(bannerId, updateUrl = true) {
+      this.selectedBannerId = Number(bannerId);
+
+      const firstDetail = this.mediumDetails.find(
+        detail => Number(detail.banner_id) === Number(bannerId)
+      );
+
+      this.selectedMediumId = firstDetail
+        ? Number(firstDetail.banner_medium_id)
+        : null;
+
+      if (updateUrl) this.updateUrl();
+    },
+
+    selectMedium(mediumId) {
+      this.selectedMediumId = Number(mediumId);
+      this.updateUrl();
+    },
+
+    updateUrl() {
+		const banner = this.banners.find(
+			item => Number(item.id) === Number(this.selectedBannerId)
+		);
+
+		if (!banner) return;
+
+		// Cari Sub Group berdasarkan Banner
+		const subGroup = this.subGroups.find(
+			item => Number(item.id) === Number(banner.banner_sub_group_id)
+		);
+
+		// Tentukan Group berdasarkan relasi Sub Group jika tersedia
+		const groupId = subGroup
+			? subGroup.banner_group_id
+			: banner.banner_group_id;
+
+		const group = this.groups.find(
+			item => Number(item.id) === Number(groupId)
+		);
+
+		const medium = this.mediums.find(
+			item => Number(item.id) === Number(this.selectedMediumId)
+		);
+
+		const url = new URL(window.location.href);
+
+		url.searchParams.set('banner', this.slugify(banner.banner_name));
+
+		if (group) {
+			url.searchParams.set('group', this.slugify(group.group_name));
+		}
+
+		if (subGroup) {
+			url.searchParams.set(
+			'sub_group',
+			this.slugify(subGroup.sub_group_name)
+			);
+		} else {
+			url.searchParams.delete('sub_group');
+		}
+
+		if (medium) {
+			url.searchParams.set('medium', this.slugify(medium.medium_name));
+		}
+
+		window.history.replaceState({}, '', url);
+		}
+  }"
+  data-banners={JSON.stringify(banners ?? [])}
+  data-groups={JSON.stringify(groups ?? [])}
+  data-sub-groups={JSON.stringify(subGroups ?? [])}
+  data-mediums={JSON.stringify(mediums ?? [])}
+  data-medium-details={JSON.stringify(safeMediumDetails)}
+>
+  <Sidebar
+    groups={groups ?? []}
+    subGroups={subGroups ?? []}
+    banners={banners ?? []}
+    mediumDetails={safeMediumDetails}
+  />
+
+  <Detail
+    banners={banners ?? []}
+    mediums={mediums ?? []}
+    mediumDetails={safeMediumDetails}
+    fetchError={!!fetchError}
+  />
+</main>
 </Layout>

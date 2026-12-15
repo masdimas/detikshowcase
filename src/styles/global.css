@@ -1,1 +1,15 @@
 @import "tailwindcss";
+
+
+@theme{
+    --color-blue-80: rgba(241, 245, 249, 0.8);
+}
+
+.bg-login{
+    background: url('/images/bg-login.jpg') no-repeat;
+    background-size: cover;
+}
+
+[x-cloak] {
+    display: none !important;
+}

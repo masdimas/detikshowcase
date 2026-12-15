@@ -1,20 +1,240 @@
 ---
-import { Search } from '@lucide/astro';
+import { Search, ChevronRight } from '@lucide/astro';
+
+interface Group {
+  id: number;
+  group_name: string;
+}
+
+interface SubGroup {
+  id: number;
+  banner_group_id: number | null;
+  sub_group_name: string;
+}
+
+interface Banner {
+  id: number;
+  banner_name: string;
+  banner_group_id: number | null;
+  banner_sub_group_id: number | null;
+}
+
+interface Medium {
+  id: number;
+  medium_name: string;
+}
+
+interface MediumDetail {
+  id: number;
+  banner_id: number | null;
+  banner_medium_id: number | null;
+}
+
+interface Props {
+  groups: Group[];
+  subGroups: SubGroup[];
+  banners: Banner[];
+  mediums: Medium[];
+  mediumDetails: MediumDetail[];
+}
+
+const {
+  groups,
+  subGroups,
+  banners,
+  mediums,
+  mediumDetails,
+} = Astro.props;
 ---
 
-<header class="w-full px-4 py-3.5 stikcy top-0 z-10 bg-slate-100">
-    <nav class="flex justify-between items-center">
-        <img src="/images/logo-salesproduct.png" alt="Logo" class="w-[180px]" />
-        <div class="hidden md:flex flex-1 justify-end">
-            <div class="relative w-full max-w-lg">
-                <input type="text" placeholder='Try searching "Exclusive Contextual Ads"'
-                    class="w-full bg-white text-slate-700 placeholder:text-slate-400 text-sm py-2.5 pl-4 pr-10 rounded-full border border-slate-200 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all">
+<header
+  class="sticky top-0 z-20 w-full px-4 py-3.5 bg-slate-100 shadow-sm"
+  x-data="{
+    query: '',
+    isOpen: false,
 
-                <!-- Ikon Search di Kanan -->
-                <div class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-slate-400">
-                    <Search class="w-4 h-4" />
-                </div>
-            </div>
+    groups: JSON.parse($el.dataset.groups || '[]'),
+    subGroups: JSON.parse($el.dataset.subGroups || '[]'),
+    banners: JSON.parse($el.dataset.banners || '[]'),
+    mediums: JSON.parse($el.dataset.mediums || '[]'),
+    mediumDetails: JSON.parse($el.dataset.mediumDetails || '[]'),
+
+    get availableBanners() {
+      return this.banners.filter(banner =>
+        this.mediumDetails.some(
+          detail => Number(detail.banner_id) === Number(banner.id)
+        )
+      );
+    },
+
+    get filteredBanners() {
+      const keyword = this.query.trim().toLowerCase();
+
+      if (keyword.length < 2) return [];
+
+      return this.availableBanners.filter(banner => {
+        const group = this.getGroup(banner);
+        const subGroup = this.getSubGroup(banner);
+
+        return [
+          banner.banner_name,
+          group?.group_name,
+          subGroup?.sub_group_name
+        ].some(value =>
+          value?.toLowerCase().includes(keyword)
+        );
+      }).slice(0, 8);
+    },
+
+    getSubGroup(banner) {
+      return this.subGroups.find(
+        item => Number(item.id) === Number(banner.banner_sub_group_id)
+      );
+    },
+
+    getGroup(banner) {
+      const subGroup = this.getSubGroup(banner);
+
+      const groupId = subGroup
+        ? subGroup.banner_group_id
+        : banner.banner_group_id;
+
+      return this.groups.find(
+        item => Number(item.id) === Number(groupId)
+      );
+    },
+
+    getFirstMedium(banner) {
+      const detail = this.mediumDetails.find(
+        item => Number(item.banner_id) === Number(banner.id)
+      );
+
+      return this.mediums.find(
+        item => Number(item.id) === Number(detail?.banner_medium_id)
+      );
+    },
+
+    slugify(value) {
+      return (value || '')
+        .toLowerCase()
+        .trim()
+        .replace(/\s+/g, '_')
+        .replace(/[^a-z0-9_-]/g, '');
+    },
+
+    getBannerUrl(banner) {
+      const group = this.getGroup(banner);
+      const subGroup = this.getSubGroup(banner);
+      const medium = this.getFirstMedium(banner);
+
+      const params = new URLSearchParams();
+
+      params.set('banner', this.slugify(banner.banner_name));
+
+      if (group) {
+        params.set('group', this.slugify(group.group_name));
+      }
+
+      if (subGroup) {
+        params.set('sub_group', this.slugify(subGroup.sub_group_name));
+      }
+
+      if (medium) {
+        params.set('medium', this.slugify(medium.medium_name));
+      }
+
+      return '/?' + params.toString();
+    },
+
+    selectSuggestion() {
+      this.isOpen = false;
+      this.query = '';
+    }
+  }"
+  data-groups={JSON.stringify(groups)}
+  data-sub-groups={JSON.stringify(subGroups)}
+  data-banners={JSON.stringify(banners)}
+  data-mediums={JSON.stringify(mediums)}
+  data-medium-details={JSON.stringify(mediumDetails)}
+>
+  <nav class="flex justify-between items-center">
+    <a href="/" aria-label="Home">
+      <img
+        src="/images/logo-salesproduct.png"
+        alt="Logo"
+        class="w-[180px]"
+      />
+    </a>
+
+    <div class="hidden md:flex flex-1 justify-end">
+      <div class="relative w-full max-w-lg">
+        <input
+          type="text"
+          x-model="query"
+          @focus="isOpen = true"
+          @keydown.escape="isOpen = false"
+          placeholder='Try searching "Exclusive Contextual Ads"'
+          autocomplete="off"
+          class="w-full bg-white text-slate-700 placeholder:text-slate-400 text-sm py-2.5 pl-4 pr-10 rounded-full border border-slate-200 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all"
+        />
+
+        <div class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-slate-400">
+          <Search class="w-4 h-4" />
         </div>
-    </nav>
+
+        <!-- Search Suggestions -->
+        <div
+          x-show="isOpen && query.trim().length >= 2"
+          @click.outside="isOpen = false"
+          x-transition
+          class="absolute top-full right-0 mt-3 flex flex-col w-full max-w-lg max-h-96 overflow-y-auto rounded-2xl bg-white p-3 shadow-lg border border-slate-100"
+          x-cloak
+        >
+          <template x-for="banner in filteredBanners" :key="banner.id">
+            <a
+              :href="getBannerUrl(banner)"
+              @click="selectSuggestion()"
+              class="flex flex-col gap-2 border-b border-slate-200 last:border-0 p-3 hover:bg-slate-100 transition-colors duration-200"
+            >
+              <span
+                class="font-bold text-base text-blue-950"
+                x-text="banner.banner_name"
+              ></span>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <span
+                  class="font-medium text-sm text-slate-400"
+                  x-text="getGroup(banner)?.group_name ?? ''"
+                ></span>
+
+                <template x-if="getSubGroup(banner)">
+                  <div class="flex items-center gap-2">
+                    <ChevronRight class="w-4 h-4 text-slate-400" />
+                    <span
+                      class="font-medium text-sm text-slate-400"
+                      x-text="getSubGroup(banner)?.sub_group_name"
+                    ></span>
+                  </div>
+                </template>
+
+                <ChevronRight class="w-4 h-4 text-slate-400" />
+
+                <span
+                  class="font-medium text-sm text-slate-400"
+                  x-text="banner.banner_name"
+                ></span>
+              </div>
+            </a>
+          </template>
+
+          <div
+            x-show="filteredBanners.length === 0"
+            class="p-4 text-center text-sm text-slate-400"
+          >
+            No matching banners found.
+          </div>
+        </div>
+      </div>
+    </div>
+  </nav>
 </header>
