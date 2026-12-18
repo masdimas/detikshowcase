@@ -42,8 +42,9 @@ const availableBanners = banners.filter((banner) =>
 );
 ---
 
+<div class="backdrop absolute w-full h-screen bg-black/50 backdrop-blur-sm m-auto left-0 right-0 top-0 bottom-0 fixed md:hidden"></div>
 <div
-  class="w-full max-w-3xs flex flex-col pl-0 pr-4 py-6 bg-slate-100 rounded-2xl max-h-screen overflow-y-scroll"
+  class="w-full max-w-3xs md:flex flex-col pl-0 pr-4 py-6 bg-slate-100 rounded-2xl max-h-screen overflow-y-scroll absolute md:relative"
   x-init="
     const expandActiveBanner = (bannerId) => {
         const activeBanner = banners.find(
